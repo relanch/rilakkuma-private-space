@@ -2,7 +2,13 @@
 "use strict";
 var A=window.__ASSETS__,BEARS=A.bears,NEWFOOD=A.newfood,SFX=A.sfx,DOUYIN=A.douyin,KITCHEN=A.kitchen||"";
 var MZC=(window.__PHOTOS100__&&window.__PHOTOS100__.photos)||window.__MZC_PHOTOS__,DIMG=window.__DISH_IMAGES__,A2=window.__ASSETS2__||{dishMap:{},music:[],mzcFaces:[]};var DMAP=A2.dishMap,MUSIC=A2.music,FACES=A2.mzcFaces.length?A2.mzcFaces:MZC;
-var AUDIO_PROXY=window.__AUDIO_PROXY__||"/audio-proxy?url=";
+var AUDIO_PROXY=window.__AUDIO_PROXY__||"/audio-proxy";
+/* GitHub Pages 静态版：通过已发布的同源后端 API 实现跨设备同步（分享码随请求带上） */
+var API_ORIGIN=(location.hostname==="relanch.github.io")?"https://bearmas-wish.app.workbuddy.host":"";
+var SHARE_CODE=(function(){try{return new URLSearchParams(location.search).get("sharecode")||"TQB3KT7G6F"}catch(e){return"TQB3KT7G6F"}})();
+function apiUrl(p){if(!API_ORIGIN)return p;return API_ORIGIN+p+(p.indexOf("?")>=0?"&":"?")+"sharecode="+encodeURIComponent(SHARE_CODE)}
+function assetUrl(u){if(!u)return u;if(/^(data:|blob:)/i.test(u))return u;if(/^https?:\/\//i.test(u))return u;if(API_ORIGIN)return apiUrl(u);return u}
+function songKeyFor(tab,s){return tab+"|"+(s&&s.t||"")+"|"+(s&&s.a||"")}
 /* 轻松熊图库：第一张为碗里的拉面熊封面，其余为用户提供的轻松熊头像文件夹图片 */
 var BG=(window.__BEAR_GALLERY__&&window.__BEAR_GALLERY__.gallery)||[{src:BEARS[3],name:"轻松熊"}];
 var HERO_IDX=Math.max(0,Math.min(BG.length-1,parseInt(localStorage.getItem("maomao-hero-idx")||"0",10)||0));
@@ -101,7 +107,7 @@ function renderClock(){var n=new Date();$("#clock").textContent=n.toLocaleTimeSt
 /* ---------- calendar ---------- */
 /* ---------- music ---------- */
 function list(){return SONGS[STAB]}
-function songKey(s){return STAB+"|"+(s.t||"")+"|"+(s.a||"")}
+function songKey(s){return songKeyFor(STAB,s)}
 function renderSongs(){$("#songList").innerHTML=list().map(function(s,i){var fav=jget("maomao-fav",[]).some(function(f){return f.k===songKey(s)});return'<button class="song '+(i===SI?"active":"")+'" data-si="'+i+'"><i>'+(i+1<10?"0":"")+(i+1)+'</i><span><strong>'+esc(s.t)+'</strong><small>'+esc(s.a)+'</small></span><em>'+(fav?"♥ ":"")+esc(s.tag)+'</em></button>'}).join("")||'<div style="padding:12px;font-size:11px;color:var(--muted)">还没有歌曲，点「＋ 新增音乐」添加吧</div>'}
 function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function bgFor(s){if(STAB==="mzc")return FACES[SI%FACES.length];if(STAB==="trend")return BEARS[SI%BEARS.length];return BEARS[(SI+3)%BEARS.length]}
@@ -130,9 +136,9 @@ function updateLyric(t){
 }
 /* ---------- 音源策略：同源/原生 CORS 优先，失败才走自建同源代理 ---------- */
 var audioCache={},srcState={},preparing={},loaded={};
-function isSameOrigin(u){try{return new URL(u,location.href).origin===location.origin}catch(e){return false}}
+function isSameOrigin(u){try{var o=new URL(u,location.href).origin;return o===location.origin||(!!API_ORIGIN&&o===API_ORIGIN)}catch(e){return false}}
 function isLocalSource(u){return /^(data:|blob:)/i.test(u||"")}
-function proxyUrl(u){return AUDIO_PROXY+(AUDIO_PROXY.indexOf("?")>=0?"&":"?")+"url="+encodeURIComponent(u)}
+function proxyUrl(u){var p=apiUrl(AUDIO_PROXY);return p+(p.indexOf("?")>=0?"&":"?")+"url="+encodeURIComponent(u)}
 function directCorsCheck(u){
  if(!u)return Promise.resolve(false);
  if(isLocalSource(u)||isSameOrigin(u))return Promise.resolve(true);
@@ -152,17 +158,19 @@ function prepareSource(s,key){
  preparing[key]=1;
  directCorsCheck(raw).then(function(ok){srcState[key]={url:ok?raw:proxyUrl(raw),proxy:!ok,raw:raw};preparing[key]=0});
 }
+function sharedAudioFor(key){var m=SHARED_STATE&&SHARED_STATE.audioByKey;return m&&m[key]?assetUrl(m[key]):null}
 function preloadSong(s,key){
  if(!s||loaded[key])return;loaded[key]=1;
  get("audio-"+key).then(function(b){
   if(b){audioCache[key]=URL.createObjectURL(b);srcState[key]={url:audioCache[key],proxy:false,raw:"local"};return}
+  var shared=sharedAudioFor(key);if(shared&&!s.audioUrl)s.audioUrl=shared;
   prepareSource(s,key);
  });
 }
 function sourceFor(s,key){
  if(audioCache[key])return audioCache[key];
  if(srcState[key])return srcState[key].url;
- var raw=s.audioUrl||((s.mi!==undefined&&MUSIC[s.mi])||null);
+ var raw=s.audioUrl||sharedAudioFor(key)||((s.mi!==undefined&&MUSIC[s.mi])||null);
  if(!raw)return null;
  return isLocalSource(raw)||isSameOrigin(raw)?raw:proxyUrl(raw);
 }
@@ -174,7 +182,28 @@ function select(i,auto){if(!list().length)return;SI=(i+list().length)%list().len
 function renderFav(){var f=jget("maomao-fav",[]);$("#favList").innerHTML=f.length?f.map(function(x,i){return'<button class="song" data-favplay="'+i+'"><i>♥</i><span><strong>'+esc(x.t)+'</strong><small>'+esc(x.a)+'</small></span><em>'+esc(x.stab)+'</em></button>'}).join(""):'<div style="padding:14px;font-size:11px;color:var(--muted)">还没有收藏歌曲，去音乐台点 ♡ 收藏吧。</div>'}
 function toggleFav(){var s=list()[SI];if(!s)return;var f=jget("maomao-fav",[]),k=songKey(s),i=-1;f.forEach(function(x,j){if(x.k===k)i=j});if(i>=0){f.splice(i,1);toast("已取消收藏")}else{f.push({k:k,t:s.t,a:s.a,tag:s.tag,stab:STAB,title:s.t});toast("已收藏："+s.t)}jset("maomao-fav",f);renderStage();renderFav()}
 function loadCustom(){try{SONGS.custom=jget("maomao-songs",[]).map(function(x){x.b=x.b||BLESS[0];return x})}catch(e){SONGS.custom=[]}}
-function saveSong(){var t=$("#nsTitle").value.trim();if(!t){toast("请填写歌曲名");return}var s={t:t,a:$("#nsArtist").value.trim()||"我自己添加的",tag:$("#nsTag").value.trim()||"自定义",b:BLESS[3],n:[523,659,784,659],audioUrl:$("#nsAudioUrl").value.trim(),bgUrl:$("#nsBgUrl").value.trim(),mvUrl:$("#nsMvUrl").value.trim(),lrc:$("#nsLrc").value.trim()};var key="custom|"+t;SONGS.custom.push(s);jset("maomao-songs",SONGS.custom);var jobs=[];if($("#nsAudio").files[0])jobs.push(put("audio-"+key,$("#nsAudio").files[0]));if($("#nsBg").files[0])jobs.push(compress($("#nsBg").files[0]).then(function(src){s.bg=src;jset("maomao-songs",SONGS.custom)}));if($("#nsMv").files[0])jobs.push(put("mv-"+key,$("#nsMv").files[0]));if($("#nsLrcFile").files[0])jobs.push(new Promise(function(res){var r=new FileReader();r.onload=function(){s.lrc=String(r.result||"");jset("maomao-songs",SONGS.custom);res()};r.onerror=res;r.readAsText($("#nsLrcFile").files[0],"utf-8")}));Promise.all(jobs).then(function(){toast("歌曲已保存");$("#addSongForm").style.display="none";["nsTitle","nsArtist","nsTag","nsAudioUrl","nsBgUrl","nsMvUrl","nsLrc"].forEach(function(id){$("#"+id).value=""});["nsAudio","nsBg","nsMv","nsLrcFile"].forEach(function(id){$("#"+id).value=""});STAB="custom";$$("[data-stab]").forEach(function(x){x.classList.toggle("active",x.dataset.stab==="custom")});SI=SONGS.custom.length-1;renderSongs();renderStage();preloadSong(s,key)})}
+function saveSong(){
+ var t=$("#nsTitle").value.trim();if(!t){toast("请填写歌曲名");return}
+ var s={t:t,a:$("#nsArtist").value.trim()||"我自己添加的",tag:$("#nsTag").value.trim()||"自定义",b:BLESS[3],n:[523,659,784,659],audioUrl:$("#nsAudioUrl").value.trim(),bgUrl:$("#nsBgUrl").value.trim(),mvUrl:$("#nsMvUrl").value.trim(),lrc:$("#nsLrc").value.trim()};
+ var key=songKeyFor("custom",s);SONGS.custom.push(s);jset("maomao-songs",SONGS.custom);
+ var jobs=[];
+ var af=$("#nsAudio").files[0];
+ if(af)jobs.push(uploadAudioFile(af).then(function(u){s.audioUrl=u;jset("maomao-songs",SONGS.custom)}).catch(function(){return put("audio-"+key,af)}));
+ if($("#nsBg").files[0])jobs.push(compress($("#nsBg").files[0]).then(function(src){return uploadImage(src)}).then(function(u){s.bg=u;jset("maomao-songs",SONGS.custom)}).catch(function(){}));
+ if($("#nsMv").files[0])jobs.push(put("mv-"+key,$("#nsMv").files[0]));
+ if($("#nsLrcFile").files[0])jobs.push(new Promise(function(res){var r=new FileReader();r.onload=function(){s.lrc=String(r.result||"");jset("maomao-songs",SONGS.custom);res()};r.onerror=res;r.readAsText($("#nsLrcFile").files[0],"utf-8")}));
+ Promise.all(jobs).then(async function(){
+  SHARED_STATE.sharedSongs=SHARED_STATE.sharedSongs||{};
+  SHARED_STATE.sharedSongs[key]=JSON.parse(JSON.stringify(s));
+  await saveSharedState();
+  toast("歌曲已保存并同步到其他设备");
+  $("#addSongForm").style.display="none";
+  ["nsTitle","nsArtist","nsTag","nsAudioUrl","nsBgUrl","nsMvUrl","nsLrc"].forEach(function(id){$("#"+id).value=""});
+  ["nsAudio","nsBg","nsMv","nsLrcFile"].forEach(function(id){$("#"+id).value=""});
+  STAB="custom";$$("[data-stab]").forEach(function(x){x.classList.toggle("active",x.dataset.stab==="custom")});
+  SI=SONGS.custom.length-1;renderSongs();renderStage();preloadSong(s,key);
+ });
+}
 /* ---------- kitchen ---------- */
 function seedMenu(){var saved=null;try{saved=jget("maomao-menu",null)}catch(e){}if(saved)Object.keys(saved).forEach(function(c){if(!DISHES[c])return;var arr=saved[c]||[];arr.forEach(function(x,i){if(!x)return;if(!DISHES[c][i])DISHES[c][i]={name:x.name,c:x.c,img:NEWFOOD[i%NEWFOOD.length]};DISHES[c][i].name=x.name;DISHES[c][i].c=x.c})});else saveMenu();Object.keys(DISHES).forEach(function(c){DISHES[c].forEach(function(d,i){get("dishimg-"+c+"|"+i).then(function(src){if(src){d.img=src;if(VIEW==="kitchen")dishes(Object.keys(DISHES)[0]);if(VIEW==="manage")renderEditor()}})})})}
 function saveMenu(){var clean={};Object.keys(DISHES).forEach(function(c){clean[c]=DISHES[c].map(function(d){return{name:d.name,c:d.c}})});try{jset("maomao-menu",clean)}catch(e){toast("菜单数据过大，已保留在本地内存中")}}
@@ -260,7 +289,7 @@ $("#lightboxClose").onclick=function(){$("#lightbox").classList.remove("show")};
 $("#lightbox").onclick=function(e){if(e.target===this)this.classList.remove("show")};
 $("#photoInput").onchange=async function(){var fs=Array.prototype.slice.call(this.files||[]);if(!fs.length)return;try{var added=0;for(var i=0;i<fs.length&&EXTRA_PHOTOS.length<40;i++){var src=await compress(fs[i]);var path=await uploadImage(src);EXTRA_PHOTOS.push(path);added++}SHARED_STATE.extraPhotos=EXTRA_PHOTOS.slice();await saveSharedState();renderPhotos();toast("已添加 "+added+" 张照片，已同步到同站设备")}catch(e){toast("添加失败，请重试")}this.value=""};
 if($("#uploadAudio"))$("#uploadAudio").onclick=function(){$("#audioInput").click()};if($("#uploadSfx"))$("#uploadSfx").onclick=function(){$("#sfxInput").click()};
-$("#audioInput").onchange=function(){var f=this.files[0];if(!f)return;put("audio-"+songKey(list()[SI]),f).then(function(){toast("歌曲音源已上传，点击播放即可听到")});this.value=""};
+$("#audioInput").onchange=async function(){var f=this.files[0];if(!f)return;var s=list()[SI];if(!s){this.value="";return}var key=songKey(s);try{var u=await uploadAudioFile(f);s.audioUrl=u;loaded[key]=0;audioCache[key]=null;srcState[key]=null;SHARED_STATE.audioByKey=SHARED_STATE.audioByKey||{};SHARED_STATE.audioByKey[key]=u;if(STAB==="custom"){var c=SONGS.custom.filter(function(x){return songKeyFor("custom",x)===key})[0];if(c)c.audioUrl=u;jset("maomao-songs",SONGS.custom)}await saveSharedState();renderStage();toast("音源已上传并同步，其他设备也能听到")}catch(e){await put("audio-"+key,f);toast("已存到本机；未连接同步服务")}this.value=""};
 $("#sfxInput").onchange=function(){var f=this.files[0];if(!f)return;put("bear-sfx",f).then(function(){toast("原版音效已替换")});this.value=""};
 var MOMENTS=jget("maomao-moments",[]).filter(function(m){return m&&m.id}),momentCur="",momentIdx=0,momentTimer=null;
 function saveMoments(){jset("maomao-moments",MOMENTS)}
@@ -673,20 +702,41 @@ $("#usStoryPhotoInput").onchange=async function(){
 document.addEventListener("click",async function(e){var b=e.target.closest("[data-usdel]");if(!b)return;SHARED_STATE.usPhotos=SHARED_STATE.usPhotos.filter(function(p){return p.src!==b.dataset.usdel});await saveSharedState();renderUs();toast("照片已移除")});
 
 /* ===== 同站共享数据 + QQ 式动态说说（无需登录 / 云服务） ===== */
-var API_READY=location.protocol!=="file:",apiWarned=false;
-var SHARED_STATE={togetherDate:US_CONFIG.togetherDate,cover:"",panelCovers:{},usPhotos:[],storyPhotos:{},posts:[],extraPhotos:[]};
+var API_READY=location.protocol!=="file:",apiWarned=false,lastSyncSig="",syncing=false;
+var SHARED_STATE={togetherDate:US_CONFIG.togetherDate,cover:"",panelCovers:{},usPhotos:[],storyPhotos:{},posts:[],extraPhotos:[],sharedSongs:{},audioByKey:{}};
 var US_BUILTIN_ALBUM=US_CONFIG.album.slice();
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function fmtTime(ts){var d=new Date(ts);return d.toLocaleString("zh-CN",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false})}
+function normAsset(u){return u?assetUrl(u):u}
+function normArr(a){return Array.isArray(a)?a.map(normAsset):[]}
 function normalizeState(s){
   s=s||{};
-  return {togetherDate:s.togetherDate||US_CONFIG.togetherDate,cover:s.cover||"",panelCovers:s.panelCovers&&typeof s.panelCovers==="object"?s.panelCovers:{},usPhotos:Array.isArray(s.usPhotos)?s.usPhotos:[],storyPhotos:s.storyPhotos&&typeof s.storyPhotos==="object"?s.storyPhotos:{},posts:Array.isArray(s.posts)?s.posts:[],extraPhotos:Array.isArray(s.extraPhotos)?s.extraPhotos:[]};
+  var pcs=s.panelCovers&&typeof s.panelCovers==="object"?s.panelCovers:{};
+  Object.keys(pcs).forEach(function(k){pcs[k]=normAsset(pcs[k])});
+  var usp=Array.isArray(s.usPhotos)?s.usPhotos:[];
+  usp.forEach(function(p){if(p&&p.src)p.src=normAsset(p.src)});
+  var sp=s.storyPhotos&&typeof s.storyPhotos==="object"?s.storyPhotos:{};
+  Object.keys(sp).forEach(function(k){sp[k]=normArr(sp[k]).map(function(p){if(p&&typeof p==="object"&&p.src){p.src=normAsset(p.src);return p}return{src:p,note:"",own:false}})});
+  var posts=Array.isArray(s.posts)?s.posts:[];
+  posts.forEach(function(p){if(p&&Array.isArray(p.images))p.images=normArr(p.images)});
+  return {
+    togetherDate:s.togetherDate||US_CONFIG.togetherDate,cover:normAsset(s.cover),
+    panelCovers:pcs,usPhotos:usp,storyPhotos:sp,posts:posts,extraPhotos:normArr(s.extraPhotos),
+    sharedSongs:s.sharedSongs&&typeof s.sharedSongs==="object"?s.sharedSongs:{},
+    audioByKey:s.audioByKey&&typeof s.audioByKey==="object"?s.audioByKey:{}
+  };
 }
 function applySharedState(){
   US_CONFIG.togetherDate=SHARED_STATE.togetherDate||US_CONFIG.togetherDate;
   US_CONFIG.cover=SHARED_STATE.cover||BEARS[5];
   US_CONFIG.album=US_BUILTIN_ALBUM.concat(SHARED_STATE.usPhotos||[]);
   if(Array.isArray(SHARED_STATE.extraPhotos)){EXTRA_PHOTOS.length=0;SHARED_STATE.extraPhotos.forEach(function(p){EXTRA_PHOTOS.push(p)});if(VIEW==="photos")renderPhotos()}
+  var map={};
+  jget("maomao-songs",[]).forEach(function(x){if(x&&x.t)map[x.t+"|"+(x.a||"")]=x});
+  var remote=SHARED_STATE.sharedSongs||{};
+  Object.keys(remote).forEach(function(k){var x=remote[k];if(x&&x.t)map[x.t+"|"+(x.a||"")]=x});
+  SONGS.custom=Object.keys(map).map(function(k){return map[k]});
+  if(VIEW==="music"){renderSongs();renderStage()}
 }
 function applyPanelCovers(){
   var pcs=SHARED_STATE.panelCovers||{};
@@ -710,19 +760,50 @@ document.addEventListener("click",function(e){var b=e.target.closest("[data-pane
 $("#panelBgInput").onchange=async function(){var f=this.files[0];if(!f||!panelBgKey)return;var src=await compress(f);SHARED_STATE.panelCovers[panelBgKey]=await uploadImage(src);await saveSharedState();toast("封面已上传并保存");this.value=""};
 async function loadSharedState(){
   var got=false;
-  if(API_READY){try{var r=await fetch("/api/state",{cache:"no-store"});if(r.ok){SHARED_STATE=normalizeState(await r.json());got=true}}catch(e){}}
-  if(!got){try{var raw=localStorage.getItem("maomao-shared-state");if(raw)SHARED_STATE=normalizeState(JSON.parse(raw))}catch(e){}}
+  if(API_READY){try{var r=await fetch(apiUrl("/api/state"),{cache:"no-store"});if(r.ok){var raw=await r.json();SHARED_STATE=normalizeState(raw);lastSyncSig=JSON.stringify(raw);got=true}}catch(e){}}
+  if(!got){try{var raw=localStorage.getItem("maomao-shared-state");if(raw){var parsed=JSON.parse(raw);SHARED_STATE=normalizeState(parsed);lastSyncSig=JSON.stringify(parsed)}}catch(e){}}
   applySharedState();applyPanelCovers();
 }
 async function saveSharedState(){
   applySharedState();applyPanelCovers();
-  if(API_READY){try{var r=await fetch("/api/state",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(SHARED_STATE)});if(r.ok)return true}catch(e){}}
+  if(API_READY){try{var r=await fetch(apiUrl("/api/state"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(SHARED_STATE)});if(r.ok){lastSyncSig=JSON.stringify(SHARED_STATE);return true}}catch(e){}}
   try{localStorage.setItem("maomao-shared-state",JSON.stringify(SHARED_STATE));if(!apiWarned){apiWarned=true;toast("未连接同站服务，已先存到本机；通过站点地址打开可跨设备同步")}return true}catch(e){toast("保存失败：存储空间不足");return false}
 }
 async function uploadImage(src){
-  if(API_READY){try{var r=await fetch("/api/upload",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({dataUrl:src})});var j=await r.json();if(j.ok&&j.path)return j.path}catch(e){}}
+  if(API_READY){try{var r=await fetch(apiUrl("/api/upload"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({dataUrl:src})});var j=await r.json();if(j.ok&&j.path)return assetUrl(j.path)}catch(e){}}
   return src;
 }
+function uploadAudioFile(file){
+  return new Promise(function(res,rej){
+    var r=new FileReader();
+    r.onload=function(){
+      fetch(apiUrl("/api/upload"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({dataUrl:String(r.result||"")})})
+        .then(function(x){return x.json()})
+        .then(function(j){if(j&&j.ok&&j.path)res(assetUrl(j.path));else rej(new Error("upload failed"))})
+        .catch(rej);
+    };
+    r.onerror=rej;r.readAsDataURL(file);
+  });
+}
+/* 定时轮询：其他设备上传的照片/歌曲/音源会自动出现在当前设备上 */
+async function pollSharedState(){
+  if(document.hidden||syncing||!API_READY)return;
+  syncing=true;
+  try{
+    var r=await fetch(apiUrl("/api/state"),{cache:"no-store"});
+    if(r.ok){
+      var raw=await r.json(),sig=JSON.stringify(raw);
+      if(sig!==lastSyncSig){
+        lastSyncSig=sig;SHARED_STATE=normalizeState(raw);
+        applySharedState();applyPanelCovers();
+        if(VIEW==="us"&&typeof renderUs==="function")renderUs();
+        if(VIEW==="diary"&&typeof renderPosts==="function")renderPosts();
+      }
+    }
+  }catch(e){}
+  syncing=false;
+}
+setInterval(pollSharedState,10000);
 var qqDraftImages=[],qqDraftText="",qqEditing=null;
 /* 动态说说详情页背景：穆祉丞照片，可点击换背景按钮自由切换 */
 var DIARY_BG_IDX=Math.max(0,Math.min(FACES.length-1,parseInt(localStorage.getItem("maomao-diary-bg-idx")||"0",10)||0));

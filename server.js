@@ -61,7 +61,10 @@ function ensureData() {
 }
 
 function defaultState() {
-  return { togetherDate: '2026-12-18', cover: '', panelCovers: {}, usPhotos: [], storyPhotos: {}, posts: [], extraPhotos: [] };
+  return {
+    togetherDate: '2026-12-18', cover: '', panelCovers: {}, usPhotos: [], storyPhotos: {},
+    posts: [], extraPhotos: [], sharedSongs: {}, audioByKey: {}
+  };
 }
 
 function getState() {
@@ -120,6 +123,10 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.mp3': 'audio/mpeg',
   '.m4a': 'audio/mp4',
+  '.aac': 'audio/aac',
+  '.wav': 'audio/wav',
+  '.ogg': 'audio/ogg',
+  '.flac': 'audio/flac',
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
   '.ico': 'image/x-icon'
@@ -166,13 +173,19 @@ function rateOk(ip) {
   return b.count <= RATE_MAX;
 }
 
+const EXTRA_ORIGINS = [
+  'https://relanch.github.io',
+  'https://bearmas-wish.app.workbuddy.host'
+];
 function applyCors(req, res) {
-  const origin = req.headers.origin;
-  if (!origin || origin === APP_ORIGIN) {
-    res.setHeader('Access-Control-Allow-Origin', APP_ORIGIN);
+  const origin = req.headers.origin || '';
+  if (origin === APP_ORIGIN || EXTRA_ORIGINS.includes(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Range, If-Range');
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, HEAD');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Range, If-Range');
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Range, Accept-Ranges');
   }
 }
 
@@ -190,8 +203,28 @@ function serveStatic(req, res, url) {
   if (!file.startsWith(ROOT)) return send(res, 403, 'Forbidden');
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) return send(res, 404, 'Not found');
+    const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
+    res.setHeader('Content-Type', type);
+    res.setHeader('Accept-Ranges', 'bytes');
+    const range = req.headers.range;
+    if (range) {
+      const m = /^bytes=(\d*)-(\d*)$/.exec(String(range).trim());
+      if (m) {
+        let start = m[1] === '' ? 0 : parseInt(m[1], 10);
+        let end = m[2] === '' ? st.size - 1 : parseInt(m[2], 10);
+        if (isNaN(start) || start < 0 || start >= st.size || end < start) {
+          res.statusCode = 416;
+          res.setHeader('Content-Range', 'bytes */' + st.size);
+          return res.end();
+        }
+        end = Math.min(end, st.size - 1);
+        res.statusCode = 206;
+        res.setHeader('Content-Length', end - start + 1);
+        res.setHeader('Content-Range', `bytes ${start}-${end}/${st.size}`);
+        return fs.createReadStream(file, { start, end }).pipe(res);
+      }
+    }
     res.statusCode = 200;
-    res.setHeader('Content-Type', MIME[path.extname(file).toLowerCase()] || 'application/octet-stream');
     res.setHeader('Content-Length', st.size);
     fs.createReadStream(file).pipe(res);
   });
@@ -275,6 +308,7 @@ async function proxyAudio(req, res, url) {
 }
 
 const server = http.createServer(async (req, res) => {
+  applyCors(req, res);
   let url;
   try {
     url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -317,17 +351,28 @@ const server = http.createServer(async (req, res) => {
     if (!rateOk(ip)) return sendJson(res, 429, { ok: false, error: 'Too many requests' });
     if (req.method !== 'POST') return send(res, 405, 'Method not allowed');
     try {
-      const raw = await readBody(req, 12 * 1024 * 1024);
+      const raw = await readBody(req, 40 * 1024 * 1024);
       const body = JSON.parse(raw);
-      const m = String(body.dataUrl || '').match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,(.+)$/i);
-      if (!m) return sendJson(res, 400, { ok: false, error: 'Only image dataUrl supported' });
-      const ext = (m[1] || 'jpg').toLowerCase().replace('jpeg', 'jpg');
+      const m = String(body.dataUrl || '').match(/^data:([^;,]+);base64,(.+)$/i);
+      if (!m) return sendJson(res, 400, { ok: false, error: 'Only dataUrl upload supported' });
+      const mime = String(m[1] || '').toLowerCase();
+      const isImage = /^image\/(png|jpeg|jpg|webp|gif)$/.test(mime);
+      const isAudio = /^audio\/(mpeg|mp3|mp4|m4a|x-m4a|aac|wav|webm|ogg|flac)$/.test(mime);
+      if (!isImage && !isAudio) return sendJson(res, 400, { ok: false, error: 'Only image/audio dataUrl supported' });
+      const extMap = {
+        'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif',
+        'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/m4a': 'm4a',
+        'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/wav': 'wav', 'audio/webm': 'webm',
+        'audio/ogg': 'ogg', 'audio/flac': 'flac'
+      };
+      const ext = extMap[mime] || 'bin';
       const buf = Buffer.from(m[2], 'base64');
-      if (buf.length > 10 * 1024 * 1024) return sendJson(res, 413, { ok: false, error: 'Image too large' });
+      const max = isAudio ? 25 * 1024 * 1024 : 10 * 1024 * 1024;
+      if (buf.length > max) return sendJson(res, 413, { ok: false, error: (isAudio ? 'Audio' : 'Image') + ' too large' });
       ensureData();
       const name = Date.now() + '-' + Math.random().toString(36).slice(2) + '.' + ext;
       fs.writeFileSync(path.join(UPLOAD_DIR, name), buf);
-      log('UPLOAD_OK', ip, name, buf.length + 'B');
+      log('UPLOAD_OK', ip, name, buf.length + 'B', mime);
       return sendJson(res, 200, { ok: true, path: '/data/uploads/' + name });
     } catch (e) {
       return sendJson(res, 400, { ok: false, error: e.message });

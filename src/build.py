@@ -20,7 +20,7 @@ repl = {
     '%%ASSETS%%': read('assets.json').strip(),
     '%%ASSETS2%%': read('assets2.json').strip(),
     '%%PHOTOS%%': read('photos100.json').strip(),
-    '%%PROXY%%': '"/audio-proxy?url="',
+    '%%PROXY%%': '"/audio-proxy"',
     '%%GALLERY%%': read('bearGallery.json').strip(),
 }
 for k, v in repl.items():
@@ -28,7 +28,7 @@ for k, v in repl.items():
 
 tpl = tpl.replace('__JS__', app)
 
-out = os.path.join(ROOT, 'index.html')
+out = os.path.join(ROOT, 'christmas-bear-site', 'index.html')
 with io.open(out, 'w', encoding='utf-8') as f:
     f.write(tpl)
 
