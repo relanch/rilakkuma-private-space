@@ -1,0 +1,9 @@
+{
+  "name": "rilakkuma-private-space",
+  "version": "1.0.0",
+  "description": "毛毛熊的私人空间 - 轻松熊主题互动站点",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  }
+}
