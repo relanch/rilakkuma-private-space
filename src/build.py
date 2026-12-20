@@ -22,6 +22,7 @@ repl = {
     '%%PHOTOS%%': read('photos100.json').strip(),
     '%%PROXY%%': '"/audio-proxy"',
     '%%GALLERY%%': read('bearGallery.json').strip(),
+    '%%FAVICON%%': read('favicon.json').strip(),
 }
 for k, v in repl.items():
     tpl = tpl.replace(k, v)
