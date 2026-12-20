@@ -330,18 +330,27 @@ function renderMomentList(){
 function loadMoment(id){
  var m=MOMENTS.filter(function(x){return x.id===id})[0]||MOMENTS[0];var v=$("#momentVideo");
  if(!m){if(v.src)URL.revokeObjectURL(v.src);v.removeAttribute("src");momentCur="";return}
- momentCur=m.id;get("moments-video-"+m.id).then(function(b){if(v.src)URL.revokeObjectURL(v.src);if(b){v.src=URL.createObjectURL(b)}else{v.removeAttribute("src")}});
+ momentCur=m.id;get("moments-video-"+m.id).then(function(b){if(v.src&&v.src.indexOf("blob:")===0)URL.revokeObjectURL(v.src);if(b){v.src=URL.createObjectURL(b)}else if(m.src){v.src=m.src}else{v.removeAttribute("src")}});
 }
 $("#uploadVideo").onclick=function(){$("#videoInput").click()};
 $("#videoInput").onchange=async function(){
  var fs=Array.prototype.slice.call(this.files||[]);if(!fs.length)return;
- for(var i=0;i<fs.length&&MOMENTS.length<12;i++){var id=uid(),cover=await captureMoment(fs[i]);await put("moments-video-"+id,fs[i]);MOMENTS.push({id:id,name:fs[i].name,cover:cover,createdAt:Date.now()})}
- saveMoments();momentIdx=0;renderMomentPanel();renderMomentList();loadMoment(MOMENTS[0]&&MOMENTS[0].id);toast("已上传 "+fs.length+" 段朋友圈视频，封面将自动轮换");this.value="";
+ var added=0;
+ for(var i=0;i<fs.length&&MOMENTS.length<12;i++){
+  var id=uid(),cover=await captureMoment(fs[i]);await put("moments-video-"+id,fs[i]);
+  var item={id:id,name:fs[i].name,cover:cover,createdAt:Date.now()};
+  try{item.cover=await uploadImage(cover);item.src=await uploadVideoFile(fs[i])}catch(e){}
+  MOMENTS.push(item);added++;
+ }
+ SHARED_STATE.moments=MOMENTS.slice();
+ saveMoments();await saveSharedState();
+ momentIdx=0;renderMomentPanel();renderMomentList();loadMoment(MOMENTS[0]&&MOMENTS[0].id);
+ toast("已上传 "+added+" 段视频，其他设备也会同步显示");this.value="";
 };
 $("#playVideo").onclick=function(){var v=$("#momentVideo");if(!v.src){toast("请先上传视频");return}if(v.paused)v.play().catch(function(){});else v.pause()};
-$("#deleteVideo").onclick=function(){if(!momentCur){toast("请先选择视频");return}var id=momentCur;del("moments-video-"+id).then(function(){MOMENTS=MOMENTS.filter(function(x){return x.id!==id});saveMoments();renderMomentPanel();renderMomentList();loadMoment(MOMENTS[0]&&MOMENTS[0].id);toast("视频已删除")})};
+$("#deleteVideo").onclick=function(){if(!momentCur){toast("请先选择视频");return}var id=momentCur;del("moments-video-"+id).then(async function(){MOMENTS=MOMENTS.filter(function(x){return x.id!==id});SHARED_STATE.moments=MOMENTS.slice();saveMoments();await saveSharedState();renderMomentPanel();renderMomentList();loadMoment(MOMENTS[0]&&MOMENTS[0].id);toast("视频已删除，其他设备也会同步")})};
 document.addEventListener("click",function(e){
- var d=e.target.closest("[data-mdel]");if(d){var did=d.dataset.mdel;del("moments-video-"+did).then(function(){MOMENTS=MOMENTS.filter(function(x){return x.id!==did});saveMoments();renderMomentPanel();renderMomentList();if(momentCur===did)loadMoment(MOMENTS[0]&&MOMENTS[0].id);toast("视频已删除")});return}
+ var d=e.target.closest("[data-mdel]");if(d){var did=d.dataset.mdel;del("moments-video-"+did).then(async function(){MOMENTS=MOMENTS.filter(function(x){return x.id!==did});SHARED_STATE.moments=MOMENTS.slice();saveMoments();await saveSharedState();renderMomentPanel();renderMomentList();if(momentCur===did)loadMoment(MOMENTS[0]&&MOMENTS[0].id);toast("视频已删除，其他设备也会同步")});return}
  var l=e.target.closest("[data-mload]");if(l){loadMoment(l.dataset.mload);toast("已切换朋友圈视频")}
 });
 function loadMoments(){renderMomentPanel();renderMomentList();rotateMomentCover();loadMoment(MOMENTS[0]&&MOMENTS[0].id)}
@@ -721,11 +730,11 @@ document.addEventListener("click",async function(e){
 
 /* ===== 同站共享数据 + QQ 式动态说说（无需登录 / 云服务） ===== */
 var API_READY=location.protocol!=="file:",apiWarned=false,lastSyncSig="",syncing=false;
-var SHARED_STATE={togetherDate:US_CONFIG.togetherDate,cover:"",panelCovers:{},usPhotos:[],storyPhotos:{},posts:[],extraPhotos:[],sharedSongs:{},audioByKey:{},deletedAlbum:[]};
+var SHARED_STATE={togetherDate:US_CONFIG.togetherDate,cover:"",panelCovers:{},usPhotos:[],storyPhotos:{},posts:[],extraPhotos:[],sharedSongs:{},audioByKey:{},deletedAlbum:[],moments:[]};
 var US_BUILTIN_ALBUM=US_CONFIG.album.slice();
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function fmtTime(ts){var d=new Date(ts);return d.toLocaleString("zh-CN",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false})}
-function normAsset(u){return u?assetUrl(u):u}
+function normAsset(u){if(!u)return u;if(typeof u==="object"){if(u.src)u.src=normAsset(u.src);return u}return assetUrl(u)}
 function normArr(a){return Array.isArray(a)?a.map(normAsset):[]}
 function normalizeState(s){
   s=s||{};
@@ -742,7 +751,8 @@ function normalizeState(s){
     panelCovers:pcs,usPhotos:usp,storyPhotos:sp,posts:posts,extraPhotos:normArr(s.extraPhotos),
     sharedSongs:s.sharedSongs&&typeof s.sharedSongs==="object"?s.sharedSongs:{},
     audioByKey:s.audioByKey&&typeof s.audioByKey==="object"?s.audioByKey:{},
-    deletedAlbum:Array.isArray(s.deletedAlbum)?s.deletedAlbum:[]
+    deletedAlbum:Array.isArray(s.deletedAlbum)?s.deletedAlbum:[],
+    moments:Array.isArray(s.moments)?s.moments.map(function(m){if(!m)return m;var o=Object.assign({},m);o.cover=normAsset(o.cover);o.src=normAsset(o.src);return o}):[]
   };
 }
 function applySharedState(){
@@ -750,6 +760,14 @@ function applySharedState(){
   US_CONFIG.cover=SHARED_STATE.cover||BEARS[5];
   var gone=SHARED_STATE.deletedAlbum||[];
   US_CONFIG.album=US_BUILTIN_ALBUM.concat(SHARED_STATE.usPhotos||[]).filter(function(p){return p&&gone.indexOf(p.src)<0});
+  var mm={};
+  MOMENTS.forEach(function(m){if(m&&m.id)mm[m.id]=m});
+  (SHARED_STATE.moments||[]).forEach(function(m){if(m&&m.id)mm[m.id]=m});
+  var merged=Object.keys(mm).map(function(k){return mm[k]}).slice(0,12);
+  if(merged.length!==MOMENTS.length||merged.some(function(m,i){return JSON.stringify(m)!==JSON.stringify(MOMENTS[i])})){
+    MOMENTS=merged;saveMoments();renderMomentPanel();renderMomentList();
+    if(VIEW==="video")loadMoment(MOMENTS[0]&&MOMENTS[0].id);
+  }
   if(Array.isArray(SHARED_STATE.extraPhotos)){EXTRA_PHOTOS.length=0;SHARED_STATE.extraPhotos.forEach(function(p){EXTRA_PHOTOS.push(p)});if(VIEW==="photos")renderPhotos()}
   var map={};
   jget("maomao-songs",[]).forEach(function(x){if(x&&x.t)map[x.t+"|"+(x.a||"")]=x});
@@ -758,7 +776,6 @@ function applySharedState(){
   SONGS.custom=Object.keys(map).map(function(k){return map[k]});
   if(VIEW==="music"){renderSongs();renderStage()}
 }
-window.__DBG=function(){return JSON.parse(JSON.stringify({usPhotos:SHARED_STATE.usPhotos,album:US_CONFIG.album,gone:SHARED_STATE.deletedAlbum,sig:lastSyncSig}))};
 function applyPanelCovers(){
   var pcs=SHARED_STATE.panelCovers||{};
   [["us",".panel.p7",FACES[0]],["diary",".panel.p8",FACES[1]||FACES[0]],["calendar",".panel.p5",FACES[2]||FACES[0]]].forEach(function(x){
@@ -794,6 +811,18 @@ async function saveSharedState(){
 async function uploadImage(src){
   if(API_READY){try{var r=await fetch(apiUrl("/api/upload"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({dataUrl:src})});var j=await r.json();if(j.ok&&j.path)return assetUrl(j.path)}catch(e){}}
   return src;
+}
+function uploadVideoFile(file){
+  return new Promise(function(res,rej){
+    var r=new FileReader();
+    r.onload=function(){
+      fetch(apiUrl("/api/upload"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({dataUrl:String(r.result||"")})})
+        .then(function(x){return x.json()})
+        .then(function(j){if(j&&j.ok&&j.path)res(assetUrl(j.path));else rej(new Error("upload failed"))})
+        .catch(rej);
+    };
+    r.onerror=rej;r.readAsDataURL(file);
+  });
 }
 function uploadAudioFile(file){
   return new Promise(function(res,rej){

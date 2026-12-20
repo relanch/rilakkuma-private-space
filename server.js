@@ -63,7 +63,7 @@ function ensureData() {
 function defaultState() {
   return {
     togetherDate: '2026-12-18', cover: '', panelCovers: {}, usPhotos: [], storyPhotos: {},
-    posts: [], extraPhotos: [], sharedSongs: {}, audioByKey: {}, deletedAlbum: []
+    posts: [], extraPhotos: [], sharedSongs: {}, audioByKey: {}, deletedAlbum: [], moments: []
   };
 }
 
@@ -128,6 +128,7 @@ const MIME = {
   '.ogg': 'audio/ogg',
   '.flac': 'audio/flac',
   '.mp4': 'video/mp4',
+  '.mov': 'video/quicktime',
   '.webm': 'video/webm',
   '.ico': 'image/x-icon'
 };
@@ -351,24 +352,26 @@ const server = http.createServer(async (req, res) => {
     if (!rateOk(ip)) return sendJson(res, 429, { ok: false, error: 'Too many requests' });
     if (req.method !== 'POST') return send(res, 405, 'Method not allowed');
     try {
-      const raw = await readBody(req, 40 * 1024 * 1024);
+      const raw = await readBody(req, 80 * 1024 * 1024);
       const body = JSON.parse(raw);
       const m = String(body.dataUrl || '').match(/^data:([^;,]+);base64,(.+)$/i);
       if (!m) return sendJson(res, 400, { ok: false, error: 'Only dataUrl upload supported' });
       const mime = String(m[1] || '').toLowerCase();
       const isImage = /^image\/(png|jpeg|jpg|webp|gif)$/.test(mime);
       const isAudio = /^audio\/(mpeg|mp3|mp4|m4a|x-m4a|aac|wav|webm|ogg|flac)$/.test(mime);
-      if (!isImage && !isAudio) return sendJson(res, 400, { ok: false, error: 'Only image/audio dataUrl supported' });
+      const isVideo = /^video\/(mp4|webm|ogg|quicktime)$/.test(mime);
+      if (!isImage && !isAudio && !isVideo) return sendJson(res, 400, { ok: false, error: 'Only image/audio/video dataUrl supported' });
       const extMap = {
         'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif',
         'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/m4a': 'm4a',
         'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/wav': 'wav', 'audio/webm': 'webm',
-        'audio/ogg': 'ogg', 'audio/flac': 'flac'
+        'audio/ogg': 'ogg', 'audio/flac': 'flac',
+        'video/mp4': 'mp4', 'video/webm': 'webm', 'video/ogg': 'ogg', 'video/quicktime': 'mov'
       };
       const ext = extMap[mime] || 'bin';
       const buf = Buffer.from(m[2], 'base64');
-      const max = isAudio ? 25 * 1024 * 1024 : 10 * 1024 * 1024;
-      if (buf.length > max) return sendJson(res, 413, { ok: false, error: (isAudio ? 'Audio' : 'Image') + ' too large' });
+      const max = isVideo ? 40 * 1024 * 1024 : (isAudio ? 25 * 1024 * 1024 : 10 * 1024 * 1024);
+      if (buf.length > max) return sendJson(res, 413, { ok: false, error: (isVideo ? 'Video' : (isAudio ? 'Audio' : 'Image')) + ' too large' });
       ensureData();
       const name = Date.now() + '-' + Math.random().toString(36).slice(2) + '.' + ext;
       fs.writeFileSync(path.join(UPLOAD_DIR, name), buf);
