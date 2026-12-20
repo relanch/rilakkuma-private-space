@@ -354,6 +354,29 @@ document.addEventListener("click",function(e){
  var l=e.target.closest("[data-mload]");if(l){loadMoment(l.dataset.mload);toast("已切换朋友圈视频")}
 });
 function loadMoments(){renderMomentPanel();renderMomentList();rotateMomentCover();loadMoment(MOMENTS[0]&&MOMENTS[0].id)}
+/* 把本机 IndexedDB 里已有的朋友圈视频自动补传到共享后端，旧设备无需重新上传 */
+async function syncLocalMomentsToCloud(){
+ if(!API_READY||!MOMENTS.length)return;
+ var changed=false;
+ for(var i=0;i<MOMENTS.length;i++){
+  var m=MOMENTS[i];if(!m||!m.id)continue;
+  var remote=(SHARED_STATE.moments||[]).filter(function(x){return x&&x.id===m.id})[0];
+  if(m.src&&remote&&remote.src)continue;
+  var b=await get("moments-video-"+m.id);
+  if(!b)continue;
+  try{
+   var cover=/^(data:image|https?:)/i.test(String(m.cover||""))?m.cover:(await uploadImage(m.cover||BEARS[0]));
+   var src=await uploadVideoFile(b);
+   m.cover=cover;m.src=src;changed=true;
+  }catch(e){}
+ }
+ if(changed){
+  SHARED_STATE.moments=MOMENTS.slice();
+  saveMoments();await saveSharedState();
+  renderMomentPanel();renderMomentList();loadMoment(momentCur||(MOMENTS[0]&&MOMENTS[0].id));
+  toast("本地视频已同步到云端，其他设备可见");
+ }
+}
 $("#openManage").onclick=function(){open("manage")};$("#openRecipes").onclick=function(){dialog("<h3>📖 食谱菜单 · 贵州味道</h3><p style='font-size:12px;line-height:1.9;color:var(--muted)'>贵州菜讲究「酸、辣、鲜、香」：凯里酸汤鱼以红酸汤打底，酸得明亮；辣子鸡用本地子弹头辣椒爆香；折耳根是桌桌离不开的灵魂配角。丝娃娃把十几种素菜卷进薄饼，再浇一勺酸辣汁——这是贵阳人最日常也最讲究的一口。轻松熊御膳房把这些风味收进菜单，希望你吃得开心。</p>")};
 $("#openPets").onclick=function(){open("pets")};
 $("#checkinBtn").onclick=checkin;$("#refill").onclick=function(){setHp(hp()+50);rain();bear("轻松熊说：爱心值补给成功！今天也要好好吃饭呀。")};
@@ -762,7 +785,7 @@ function applySharedState(){
   US_CONFIG.album=US_BUILTIN_ALBUM.concat(SHARED_STATE.usPhotos||[]).filter(function(p){return p&&gone.indexOf(p.src)<0});
   var mm={};
   MOMENTS.forEach(function(m){if(m&&m.id)mm[m.id]=m});
-  (SHARED_STATE.moments||[]).forEach(function(m){if(m&&m.id)mm[m.id]=m});
+  (SHARED_STATE.moments||[]).forEach(function(m){if(m&&m.id){var old=mm[m.id];if(old){m.src=m.src||old.src;m.cover=m.cover||old.cover}mm[m.id]=m}});
   var merged=Object.keys(mm).map(function(k){return mm[k]}).slice(0,12);
   if(merged.length!==MOMENTS.length||merged.some(function(m,i){return JSON.stringify(m)!==JSON.stringify(MOMENTS[i])})){
     MOMENTS=merged;saveMoments();renderMomentPanel();renderMomentList();
@@ -923,6 +946,6 @@ $("#douyinCard").style.backgroundImage="url('"+DOUYIN+"')";
 var kb=localStorage.getItem("maomao-kitchen-bg")||KITCHEN;if(kb){$("#panelKitchen").style.backgroundImage="url('"+kb+"')";$("#kitchenHero").style.backgroundImage="url('"+kb+"')"}
 $("#kitchenHero").onclick=function(){window.__av="bg";$("#avatarInput").click()};
 $("#avatarInput").addEventListener("change",function(){if(window.__av!=="bg")return;var f=this.files[0];if(!f)return;compress(f).then(function(src){localStorage.setItem("maomao-kitchen-bg",src);$("#panelKitchen").style.backgroundImage="url('"+src+"')";$("#kitchenHero").style.backgroundImage="url('"+src+"')";toast("厨房背景已更新")})});
-applyTheme();applyMascot();applyAvatar();applyNick();setHp(hp());renderPhotos();renderCal();renderLevel();cats("炒菜类");dishes("炒菜类");renderCart();renderSongs();renderStage();renderFav();renderPets();renderUs();clock();setInterval(clock,1000);flakes();requestAnimationFrame(drawSnow);loadSharedState().then(function(){renderUs();if(VIEW==="diary")renderPosts()});loadMoments();
+applyTheme();applyMascot();applyAvatar();applyNick();setHp(hp());renderPhotos();renderCal();renderLevel();cats("炒菜类");dishes("炒菜类");renderCart();renderSongs();renderStage();renderFav();renderPets();renderUs();clock();setInterval(clock,1000);flakes();requestAnimationFrame(drawSnow);loadSharedState().then(function(){renderUs();if(VIEW==="diary")renderPosts();syncLocalMomentsToCloud()});loadMoments();
 
 })();
