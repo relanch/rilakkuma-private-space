@@ -222,6 +222,15 @@ var SHARE_CODE=(function(){try{return new URLSearchParams(location.search).get("
 function apiUrl(p){if(!API_ORIGIN)return p;return API_ORIGIN+p+(p.indexOf("?")>=0?"&":"?")+"sharecode="+encodeURIComponent(SHARE_CODE)}
 function assetUrl(u){if(!u)return u;if(/^(data:|blob:)/i.test(u))return u;if(/^https?:\/\//i.test(u))return u;if(API_ORIGIN)return apiUrl(u);return u}
 function songKeyFor(tab,s){return tab+"|"+(s&&s.t||"")+"|"+(s&&s.a||"")}
+/* 抖音号 bueshuijuele（昵称：小熊薯饼）对应的官方主页，手机/电脑点击卡片直接打开 */
+var DOUYIN_HOME="https://www.douyin.com/user/MS4wLjABAAAAjOYG9hmeVL_ITUqNem-9DBTlMPGmjlNGXs0Znbj8akU";
+function openDouyin(){
+  var isWeChat=/MicroMessenger/i.test(navigator.userAgent);
+  toast("正在打开抖音 · 小熊薯饼");
+  if(isWeChat){location.href=DOUYIN_HOME;return}
+  try{var w=window.open(DOUYIN_HOME,"_blank","noopener");if(!w)location.href=DOUYIN_HOME}
+  catch(e){location.href=DOUYIN_HOME}
+}
 var IS_MOBILE=/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||innerWidth<768;
 /* 轻松熊图库：第一张为碗里的拉面熊封面，其余为用户提供的轻松熊头像文件夹图片 */
 var BG=(window.__BEAR_GALLERY__&&window.__BEAR_GALLERY__.gallery)||[{src:BEARS[3],name:"轻松熊"}];
@@ -465,7 +474,7 @@ document.addEventListener("click",function(e){var t=e.target;
  if(t.closest("[data-panelbg]"))return;
  if(t.closest("[data-close]")){close();return}
  var vb=t.closest("[data-view-btn]");if(vb){open(vb.dataset.viewBtn);return}
- var j=t.closest("[data-jump]");if(j){var k=j.dataset.jump;if(k==="douyin"){window.open("https://www.douyin.com/search/bueshuijuele","_blank","noopener");toast("正在打开抖音 · bueshuijuele")}else open(k);return}
+ var j=t.closest("[data-jump]");if(j){var k=j.dataset.jump;if(k==="douyin"){openDouyin()}else open(k);return}
  var p=t.closest("[data-open]");if(p){open(p.dataset.open);return}
  var q=t.closest("[data-quick]");if(q){var a=q.dataset.quick;if(a==="play")play();else select(SI+(a==="next"?1:-1),true);return}
  var vp=t.closest("[data-viewphoto]");if(vp){var all=photos(),src=all[+vp.dataset.viewphoto];if(src){$("#lightboxImg").src=src;$("#lightbox").classList.add("show")}return}
