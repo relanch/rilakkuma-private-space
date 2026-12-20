@@ -9,6 +9,7 @@ var SHARE_CODE=(function(){try{return new URLSearchParams(location.search).get("
 function apiUrl(p){if(!API_ORIGIN)return p;return API_ORIGIN+p+(p.indexOf("?")>=0?"&":"?")+"sharecode="+encodeURIComponent(SHARE_CODE)}
 function assetUrl(u){if(!u)return u;if(/^(data:|blob:)/i.test(u))return u;if(/^https?:\/\//i.test(u))return u;if(API_ORIGIN)return apiUrl(u);return u}
 function songKeyFor(tab,s){return tab+"|"+(s&&s.t||"")+"|"+(s&&s.a||"")}
+var IS_MOBILE=/Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||innerWidth<768;
 /* 轻松熊图库：第一张为碗里的拉面熊封面，其余为用户提供的轻松熊头像文件夹图片 */
 var BG=(window.__BEAR_GALLERY__&&window.__BEAR_GALLERY__.gallery)||[{src:BEARS[3],name:"轻松熊"}];
 var HERO_IDX=Math.max(0,Math.min(BG.length-1,parseInt(localStorage.getItem("maomao-hero-idx")||"0",10)||0));
@@ -86,12 +87,12 @@ function get(k){return dbp().then(function(d){return new Promise(function(res){v
 function del(k){return dbp().then(function(d){return new Promise(function(res){var t=d.transaction("m","readwrite");t.objectStore("m").delete(k);t.oncomplete=res})}).catch(function(){})}
 function compress(file){return new Promise(function(res){var r=new FileReader();r.onload=function(e){var im=new Image();im.onload=function(){var c=document.createElement("canvas"),sc=Math.min(1,560/im.width);c.width=im.width*sc;c.height=im.height*sc;c.getContext("2d").drawImage(im,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",.8))};im.src=e.target.result};r.readAsDataURL(file)})}
 /* ---------- canvas ---------- */
-function cv(c){var d=Math.min(devicePixelRatio||1,2),w=innerWidth,h=innerHeight;c.width=w*d;c.height=h*d;c.style.width=w+"px";c.style.height=h+"px";var x=c.getContext("2d");x.setTransform(d,0,0,d,0,0);return{x:x,w:w,h:h}}
+function cv(c){var d=Math.min(devicePixelRatio||1,IS_MOBILE?1.5:2),w=innerWidth,h=innerHeight;c.width=w*d;c.height=h*d;c.style.width=w+"px";c.style.height=h+"px";var x=c.getContext("2d");x.setTransform(d,0,0,d,0,0);return{x:x,w:w,h:h}}
 var snow=cv($("#snow")),fl=[];
-function flakes(){fl=[];for(var i=0;i<Math.max(26,Math.min(60,snow.w/20));i++)fl.push({x:Math.random()*snow.w,y:Math.random()*snow.h,r:1+Math.random()*2,s:.2+Math.random()*.5,w:Math.random()*6.28})}
+function flakes(){fl=[];for(var i=0;i<(IS_MOBILE?18:Math.max(26,Math.min(60,snow.w/20)));i++)fl.push({x:Math.random()*snow.w,y:Math.random()*snow.h,r:1+Math.random()*2,s:.2+Math.random()*.5,w:Math.random()*6.28})}
 function drawSnow(){snow.x.clearRect(0,0,snow.w,snow.h);fl.forEach(function(f){f.y+=f.s;f.w+=.008;if(f.y>snow.h){f.y=-5;f.x=Math.random()*snow.w}snow.x.beginPath();snow.x.arc(f.x+Math.sin(f.w)*7,f.y,f.r,0,6.28);snow.x.fillStyle="rgba(255,220,235,.5)";snow.x.fill()});requestAnimationFrame(drawSnow)}
 var hc=cv($("#hearts")),hs=[],ht=0;
-function rain(){hc=cv($("#hearts"));ht=performance.now();hs=[];for(var i=0;i<Math.max(34,Math.min(68,hc.w/14));i++)hs.push({x:Math.random()*hc.w,y:-Math.random()*hc.h,s:1.4+Math.random()*2.4,sw:Math.random()*6.28,d:Math.random()*700,sz:8+Math.random()*12})}
+function rain(){hc=cv($("#hearts"));ht=performance.now();hs=[];for(var i=0;i<(IS_MOBILE?22:Math.max(34,Math.min(68,hc.w/14)));i++)hs.push({x:Math.random()*hc.w,y:-Math.random()*hc.h,s:1.4+Math.random()*2.4,sw:Math.random()*6.28,d:Math.random()*700,sz:8+Math.random()*12})}
 function heartAnim(){var e=performance.now()-ht,x=hc.x;x.clearRect(0,0,hc.w,hc.h);hs.forEach(function(h){if(e<h.d)return;h.y+=h.s;h.sw+=.02;if(h.y>hc.h+20)return;var s=h.sz,gradient=x.createLinearGradient(h.x,h.y-s,h.x,h.y+s);gradient.addColorStop(0,"#ffd1e3");gradient.addColorStop(1,"#ff5c93");x.save();x.translate(h.x+Math.sin(h.sw)*24,h.y);x.fillStyle=gradient;x.beginPath();x.moveTo(0,s*.3);x.bezierCurveTo(-s,-s*.6,-s*.5,-s,0,-s*.35);x.bezierCurveTo(s*.5,-s,s,-s*.6,0,s*.3);x.fill();x.restore()});if(hs.some(function(h){return h.y<hc.h+20}))requestAnimationFrame(heartAnim)}
 /* ---------- photos ---------- */
 var EXTRA_PHOTOS=(function(){try{return JSON.parse(localStorage.getItem("maomao-photos-extra")||"[]")}catch(e){return[]}})();
@@ -412,12 +413,12 @@ var FEST_DETAIL={
 var fxOn=localStorage.getItem("maomao-fx")!=="off",fxSnd=localStorage.getItem("maomao-fxsnd")!=="off";
 var fxCanvas=$("#fxCanvas"),fxCtx=fxCanvas.getContext("2d"),fxRAF=null,fxTimers=[],fxActive=null,fxClock=0,fxLottie=null,fxAudio=null;
 var FX_SMALL=innerWidth<768||/Mobi|Android/i.test(navigator.userAgent);
-function fxN(n){return Math.max(5,Math.round(n*(FX_SMALL?.46:1)))}
+function fxN(n){return Math.max(4,Math.round(n*(IS_MOBILE?.32:(FX_SMALL?.46:1))))}
 function fxRand(a,b){return a+Math.random()*(b-a)}
 function fxEaseOut(t){t=Math.max(0,Math.min(1,t));return 1-Math.pow(1-t,3)}
 function fxEaseInOut(t){t=Math.max(0,Math.min(1,t));return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2}
 function fxEdge(x,y,m,W,H){var k=Math.min(1,x/m,(W-x)/m,y/m,(H-y)/m);return fxEaseOut(Math.max(0,k))}
-function fxSizing(){var d=Math.min(devicePixelRatio||1,2);fxCanvas.width=innerWidth*d;fxCanvas.height=innerHeight*d;fxCtx.setTransform(d,0,0,d,0,0)}
+function fxSizing(){var d=Math.min(devicePixelRatio||1,IS_MOBILE?1.5:2);fxCanvas.width=innerWidth*d;fxCanvas.height=innerHeight*d;fxCtx.setTransform(d,0,0,d,0,0)}
 function fxLater(fn,ms){var t=setTimeout(fn,ms);fxTimers.push(t);return t}
 function fxUnmountLottie(){if(fxLottie){try{fxLottie.destroy()}catch(e){}fxLottie=null}if($("#fxLottie"))$("#fxLottie").innerHTML=""}
 function fxClear(){
@@ -467,9 +468,9 @@ function fxStart(k,opts){
   box.style.display="block";box.style.background="radial-gradient(circle at 50% 45%,"+d.bg[1]+","+d.bg[0]+" 60%,"+d.bg[2]+")";
   txt.innerHTML="";txt.style.color="#fff";txt.style.bottom="9%";txt.style.top="auto";
   fxSizing();fxClock=performance.now();fxFloaters(k);fxMountLottie(k);
-  var media=FEST_MEDIA[k]||{};
-  if(fxSnd&&media.audio){try{fxAudio=new Audio(media.audio);fxAudio.volume=.7;fxAudio.play().catch(function(){fxTone(k,d.cues)})}catch(e){fxTone(k,d.cues)}}
-  else if(fxSnd)fxTone(k,d.cues);
+  var media=FEST_MEDIA[k]||{},userFx=!!(opts.fromClick||opts.preview||opts.user);
+  if(fxSnd&&userFx&&media.audio){try{fxAudio=new Audio(media.audio);fxAudio.volume=.7;fxAudio.play().catch(function(){fxTone(k,d.cues)})}catch(e){fxTone(k,d.cues)}}
+  else if(fxSnd&&userFx)fxTone(k,d.cues);
   if(k==="xmas")fxXmas(txt,d,opts);else if(k==="new")fxNewYear(txt,d,opts);else fxSpring(txt,d,opts);
   if(!opts.loop)fxLater(fxStop,opts.duration||15000);
 }
@@ -786,11 +787,14 @@ function uploadAudioFile(file){
   });
 }
 /* 定时轮询：其他设备上传的照片/歌曲/音源会自动出现在当前设备上 */
+var syncFail=0;
 async function pollSharedState(){
-  if(document.hidden||syncing||!API_READY)return;
+  if(document.hidden||syncing||!API_READY||syncFail>=4)return;
   syncing=true;
+  var ctl=window.AbortController?new AbortController():null;
+  var to=ctl?setTimeout(function(){ctl.abort()},6000):0;
   try{
-    var r=await fetch(apiUrl("/api/state"),{cache:"no-store"});
+    var r=await fetch(apiUrl("/api/state"),{cache:"no-store",signal:ctl?ctl.signal:undefined});
     if(r.ok){
       var raw=await r.json(),sig=JSON.stringify(raw);
       if(sig!==lastSyncSig){
@@ -799,10 +803,13 @@ async function pollSharedState(){
         if(VIEW==="us"&&typeof renderUs==="function")renderUs();
         if(VIEW==="diary"&&typeof renderPosts==="function")renderPosts();
       }
-    }
-  }catch(e){}
+      syncFail=0;
+    }else syncFail++;
+  }catch(e){syncFail++}
+  if(to)clearTimeout(to);
   syncing=false;
 }
+document.addEventListener("visibilitychange",function(){if(!document.hidden)syncFail=0});
 setInterval(pollSharedState,10000);
 var qqDraftImages=[],qqDraftText="",qqEditing=null;
 /* 动态说说详情页背景：穆祉丞照片，可点击换背景按钮自由切换 */

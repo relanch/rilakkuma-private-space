@@ -3,12 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
 <title>毛毛熊的私人空间</title>
 <style>
 :root{--bg:#160e1f;--card:rgba(255,255,255,.06);--card2:rgba(255,255,255,.09);--text:#fff7fb;--muted:#d6b8c6;--pink:#ff83ab;--pink2:#ff4f7a;--gold:#ffd98a;--line:rgba(255,183,208,.16);--input:rgba(0,0,0,.22);--grid:rgba(255,190,215,.022)}
-*{box-sizing:border-box}html{scroll-behavior:smooth}
-body{margin:0;min-height:100vh;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:var(--text);background:radial-gradient(circle at 12% 4%,rgba(255,131,171,.14),transparent 34%),radial-gradient(circle at 88% 20%,rgba(126,80,180,.16),transparent 32%),linear-gradient(150deg,var(--bg),#221331 55%,#170e22);background-attachment:fixed;line-height:1.6}
+*{box-sizing:border-box}html{scroll-behavior:smooth;max-width:100%;overflow-x:hidden}
+body{margin:0;min-height:100vh;max-width:100%;overflow-x:hidden;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:var(--text);background:radial-gradient(circle at 12% 4%,rgba(255,131,171,.14),transparent 34%),radial-gradient(circle at 88% 20%,rgba(126,80,180,.16),transparent 32%),linear-gradient(150deg,var(--bg),#221331 55%,#170e22);background-attachment:fixed;line-height:1.6}
 body[data-theme="light"]{--bg:#fff9fb;--card:rgba(255,255,255,.82);--card2:rgba(255,240,246,.9);--text:#392736;--muted:#8b6474;--pink:#e86494;--pink2:#d94b7c;--gold:#c99a3c;--line:rgba(220,150,180,.24);--input:rgba(255,255,255,.9);--grid:rgba(200,130,160,.035);background:linear-gradient(120deg,#fff9fb,#fff 40%,#f4f7ff 80%,#fff9fb);background-size:300% 300%;animation:lightShift 14s ease infinite}
 @keyframes lightShift{0%,100%{background-position:0 50%}50%{background-position:100% 50%}}
 body[data-theme="github"]{--bg:#0d1117;--card:#161b22;--card2:#21262d;--text:#e6edf3;--muted:#8b949e;--pink:#f778ba;--pink2:#db61a2;--gold:#e3b341;--line:#30363d;--input:#0d1117;--grid:rgba(88,166,255,.024);background:radial-gradient(circle at 15% 0%,rgba(88,166,255,.12),transparent 30%),linear-gradient(160deg,#0d1117,#010409)}
@@ -94,6 +93,36 @@ footer{margin-top:24px;padding-top:16px;text-align:center;border-top:1px solid v
 .qq-compose{padding:14px;border-radius:18px;background:var(--card2);border:1px solid var(--line);backdrop-filter:blur(12px);margin-bottom:14px}.qq-user{display:flex;align-items:center;gap:9px;margin-bottom:9px}.qq-user img{width:38px;height:38px;object-fit:contain}.qq-user b{font-size:13px}.qq-user span{font-size:10px;color:var(--muted)}.qq-compose textarea{width:100%;min-height:86px;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--input);font-size:12px;line-height:1.8;resize:vertical}.qq-imgs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:8px}.qq-imgs img{width:100%;height:105px;object-fit:cover;border-radius:10px;background:rgba(255,255,255,.1)}.qq-post{padding:14px;border-radius:18px;background:var(--card2);border:1px solid var(--line);margin-bottom:12px}.qq-post header{display:flex;align-items:center;gap:9px}.qq-post header img{width:36px;height:36px;object-fit:contain}.qq-post header b{font-size:13px}.qq-post header time{font-size:10px;color:var(--muted);margin-left:auto}.qq-post .qq-text{font-size:12px;line-height:1.9;margin:10px 0;white-space:pre-wrap}.qq-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}.qq-comments{margin-top:10px;padding-top:9px;border-top:1px solid var(--line);display:grid;gap:6px}.qq-comment{font-size:11px;line-height:1.7;color:var(--muted)}.qq-comment b{color:var(--pink)}.qq-comment small{color:var(--muted);margin-left:6px}.qq-cbox{display:flex;gap:6px;margin-top:8px}.qq-cbox input{flex:1;padding:7px 9px;border-radius:999px;border:1px solid var(--line);background:var(--input);font-size:11px}
 @media(max-width:900px){.hero{grid-template-columns:1fr}.hero-bear{order:-1}.nav{grid-template-columns:repeat(4,1fr)}.p1,.p2,.p3,.p4,.p5,.p7,.p8{grid-column:span 12}.music{grid-template-columns:1fr}.dgrid,.mgrid{grid-template-columns:repeat(2,1fr)}.pgrid{grid-template-columns:repeat(2,1fr)}.diary-shell{grid-template-columns:1fr}.tl::before{left:17px}.tl-item{grid-template-columns:36px 1fr;gap:10px}.tl-item .tl-dot,.tl-item:nth-child(even) .tl-dot{grid-column:1;grid-row:1/span 2;margin-top:8px}.tl-item .tl-card,.tl-item:nth-child(even) .tl-card{grid-column:2;grid-row:1}.tl-item .tl-photos,.tl-item:nth-child(even) .tl-photos{grid-column:2;grid-row:2}}
 @media(max-width:560px){.app{padding:10px 12px 30px}.topbar{flex-wrap:wrap}.status{justify-content:flex-start}.nick{width:150px;font-size:13px}.nav{grid-template-columns:repeat(2,1fr)}.dash{gap:10px}.panel{padding:14px}.sheet{padding:14px}.form-grid{grid-template-columns:1fr}.pets{grid-template-columns:1fr}.dfoot button{padding:7px 10px}.stage{min-height:270px}.polaroids{grid-template-columns:repeat(2,1fr)}.us-nav{width:34px;height:34px}.us-nav.prev{left:8px}.us-nav.next{right:8px}}
+/* 移动端补充适配：触控尺寸、安全区、横屏矮屏，避免溢出与误触 */
+img,video,canvas{max-width:100%}
+@media(max-width:560px){
+  button,input,textarea,select{font-size:16px}
+  .app{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right));padding-bottom:max(30px,env(safe-area-inset-bottom))}
+  .btn,.hero-tool,.nav button,.dfoot button,.qq-actions button{min-height:40px;padding:9px 12px}
+  .nav button{min-height:46px}
+  .detail{padding:8px}
+  .sheet{max-height:calc(100vh - 16px);-webkit-overflow-scrolling:touch}
+  .lightbox,.us-lightbox{padding:12px}
+  .lightbox img{max-height:82vh}
+  .us-lightbox img{max-height:72vh}
+  .lyric-layer{max-width:calc(100% - 32px);font-size:12px}
+  .stage{min-height:240px}
+  .us-hero{min-height:210px;padding:16px}
+  .panel{min-height:180px}
+  .toast{top:calc(18px + env(safe-area-inset-top))}
+  .bear-toast{bottom:calc(22px + env(safe-area-inset-bottom))}
+  .mascot{bottom:calc(84px + env(safe-area-inset-bottom))}
+}
+@media(max-height:500px) and (orientation:landscape){
+  .hero-frame{height:min(60vh,300px)}
+  .hero>div:first-child{bottom:34px}
+  .hero>div:first-child h1{font-size:clamp(24px,5vw,34px);margin:4px 0}
+  .hero>div:first-child p{display:none}
+  .panel{min-height:150px;padding:12px}
+  .stage{min-height:200px}
+  .mascot{display:none!important}
+  #fxText{font-size:clamp(16px,3vw,26px)}
+}
 </style>
 </head>
 <body>
@@ -177,7 +206,6 @@ footer{margin-top:24px;padding-top:16px;text-align:center;border-top:1px solid v
 <input type="file" id="photoInput" accept="image/*" multiple hidden><input type="file" id="avatarInput" accept="image/*" hidden><input type="file" id="audioInput" accept="audio/*" hidden><input type="file" id="sfxInput" accept="audio/*" hidden><input type="file" id="videoInput" accept="video/*" multiple hidden><input type="file" id="dishImgInput" accept="image/*" hidden><input type="file" id="usStoryPhotoInput" accept="image/*" multiple hidden><input type="file" id="usAlbumPhotoInput" accept="image/*" multiple hidden><input type="file" id="panelBgInput" accept="image/*" hidden>
 <video id="mvPlayer" style="display:none;position:fixed;inset:0;width:100%;height:100%;background:#000;z-index:120" controls></video>
 <div id="festFx" style="display:none;position:fixed;inset:0;z-index:115;overflow:hidden;pointer-events:none"><div id="fxBg"></div><div id="fxLottie"></div><canvas id="fxCanvas" style="position:absolute;inset:0;width:100%;height:100%"></canvas><div id="fxFg"></div><div id="fxText" style="position:absolute;left:0;right:0;bottom:12%;text-align:center;font-size:clamp(20px,4vw,40px);font-weight:800;letter-spacing:.06em;text-shadow:0 6px 22px rgba(0,0,0,.65);padding:0 16px"></div><button id="fxClose" style="position:absolute;top:16px;right:18px;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.18);color:#fff;font-size:12px;pointer-events:auto">关闭特效</button></div>
-<script src="https://cdn.jsdelivr.net/npm/lottie-web@5.12.2/build/player/lottie.min.js"></script>
 <script>window.__MZC_PHOTOS__=%%MZC%%;window.__DISH_IMAGES__=%%DISH%%;window.__ASSETS__=%%ASSETS%%;window.__ASSETS2__=%%ASSETS2%%;window.__PHOTOS100__=%%PHOTOS%%;window.__AUDIO_PROXY__=%%PROXY%%;window.__BEAR_GALLERY__=%%GALLERY%%;</script>
 <script>
 __JS__

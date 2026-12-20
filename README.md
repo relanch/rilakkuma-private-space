@@ -29,7 +29,12 @@ npm start
 
 ### 方式二：静态版（GitHub Pages）
 
-`index.html` 可以直接放到任意静态托管。当前 GitHub Pages 版本已经接入已发布的同源后端：
+推荐直接访问（不要使用第三方短链，部分手机网络会拦截短链域名导致 `ERR_CONNECTION_ABORTED`）：
+
+- 完整地址：https://relanch.github.io/rilakkuma-private-space/
+- 本地双击 `index.html` 也能直接打开（file:// 下只存本机数据）
+
+页面所有图片、音频、字体与特效素材均已内联，不再依赖第三方 CDN；音频只在用户点击后播放，不会进入页面自动播放。当前 GitHub Pages 版本已经接入已发布的同源后端：
 
 - 照片墙、说说、合照、封面等共享数据走 `/api/state`；
 - 上传的图片和歌曲音频走 `/api/upload`，其他设备会自动拉取；
