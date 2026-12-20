@@ -971,6 +971,7 @@ function applySharedState(){
   SONGS.custom=Object.keys(map).map(function(k){return map[k]});
   if(VIEW==="music"){renderSongs();renderStage()}
 }
+window.__DBG=function(){return JSON.parse(JSON.stringify({usPhotos:SHARED_STATE.usPhotos,album:US_CONFIG.album,gone:SHARED_STATE.deletedAlbum,sig:lastSyncSig}))};
 function applyPanelCovers(){
   var pcs=SHARED_STATE.panelCovers||{};
   [["us",".panel.p7",FACES[0]],["diary",".panel.p8",FACES[1]||FACES[0]],["calendar",".panel.p5",FACES[2]||FACES[0]]].forEach(function(x){
