@@ -659,7 +659,7 @@ function renderUs(){
  hero.title=defBg?"点击切换轻松熊背景（共 "+BG.length+" 张）":"自定义背景 · 点击可切换回轻松熊图库";
  var stories=US_CONFIG.stories.slice().sort(function(a,b){return parseDate(a.date)-parseDate(b.date)});
  $("#usTimeline").innerHTML=stories.map(function(s){var key=storyKey(s),ph=storyPhotosFor(s);return '<div class="tl-item"><div class="tl-dot"></div><div class="tl-card"><div class="tl-date">'+esc(s.date)+'</div><h3>'+esc(s.title)+'</h3><div class="tl-place">📍 '+esc(s.place)+'</div><p class="tl-story">'+esc(s.story)+'</p><button class="tl-more" data-usmore>展开这段故事 ↓</button><div class="tl-detail">'+esc(s.detail||s.story)+'</div></div><div class="tl-photos">'+ph.map(function(p,i){return '<div class="tl-photo-wrap" data-ustkey="'+esc(key)+'" data-ustidx="'+i+'">'+usImg(p.src,p.note||s.title)+'<button class="tl-del" data-stdel="'+esc(key)+'" data-stidx="'+i+'">×</button></div>'}).join("")+'<button class="btn tl-up" data-stup="'+esc(key)+'">＋ 上传合照</button></div></div>'}).join("");
- $("#usAlbum").innerHTML=US_CONFIG.album.map(function(p,i){return '<div class="polaroid'+(p.own?" own":"")+'" data-usli="'+i+'">'+(p.own?'<button class="us-del" data-usdel="'+esc(p.src)+'">×</button>':"")+usImg(p.src,p.note)+'<span>'+esc(p.note||"我们的合照")+'</span></div>'}).join("");
+ $("#usAlbum").innerHTML=US_CONFIG.album.map(function(p,i){return '<div class="polaroid'+(p.own?" own":"")+'" data-usli="'+i+'"><button class="us-del" data-usdel2="'+esc(p.src)+'" title="删除这张照片">×</button>'+usImg(p.src,p.note)+'<span>'+esc(p.note||"我们的合照")+'</span></div>'}).join("");
  $("#usDaysPreview").textContent="一起的第 "+days+" 天";
 }
 var usSeen=false;
@@ -667,7 +667,7 @@ function setupUsReveal(){if(usSeen||!window.IntersectionObserver)return;var v=$(
 var usLi=0,US_LI_SET=[],storyUploadKey="";
 function showUsLi(i){var a=US_LI_SET.length?US_LI_SET:US_CONFIG.album;if(!a.length)return;usLi=(i+a.length)%a.length;var p=a[usLi];$("#usLiImg").onerror=function(){this.onerror=null;this.src=US_PLACEHOLDER};$("#usLiImg").src=p.src||US_PLACEHOLDER;$("#usLiCap").textContent=p.note||"我们的合照";$("#usSparkles").innerHTML="";for(var k=0;k<6;k++){var h=document.createElement("i");h.textContent=k%2?"♥":"✦";h.style.left=(12+k*13)+"%";h.style.top=(18+(k%3)*22)+"%";h.style.animationDelay=(k*.18)+"s";$("#usSparkles").appendChild(h)}}
 document.addEventListener("click",function(e){
- if(e.target.closest("[data-usdel]"))return;
+ if(e.target.closest("[data-usdel2]"))return;
  var stDel=e.target.closest("[data-stdel]");if(stDel){var dk=stDel.dataset.stdel,di=+stDel.dataset.stidx,ds=US_CONFIG.stories.filter(function(x){return storyKey(x)===dk})[0];if(ds){var darr=storyPhotosFor(ds).slice();darr.splice(di,1);setStoryPhotos(ds,darr);saveSharedState().then(function(){renderUs();toast("照片已移除，可重新上传")})}return}
  var up=e.target.closest("[data-stup]");if(up){storyUploadKey=up.dataset.stup;$("#usStoryPhotoInput").click();return}
  var tl=e.target.closest("[data-ustkey]");if(tl){var tk=tl.dataset.ustkey,ts=US_CONFIG.stories.filter(function(x){return storyKey(x)===tk})[0];if(ts){US_LI_SET=storyPhotosFor(ts);$("#usLightbox").classList.add("show");showUsLi(+tl.dataset.ustidx)}return}
@@ -700,11 +700,19 @@ $("#usStoryPhotoInput").onchange=async function(){
  for(var i=0;i<files.length;i++){var src=await compress(files[i]),path=await uploadImage(src);arr.push({src:path,note:note,own:true})}
  setStoryPhotos(s,arr);if(await saveSharedState()){renderUs();toast("时间线照片已保存")}this.value="";$("#usPhotoNote").value="";
 };
-document.addEventListener("click",async function(e){var b=e.target.closest("[data-usdel]");if(!b)return;SHARED_STATE.usPhotos=SHARED_STATE.usPhotos.filter(function(p){return p.src!==b.dataset.usdel});await saveSharedState();renderUs();toast("照片已移除")});
+document.addEventListener("click",async function(e){
+ var b=e.target.closest("[data-usdel2]");if(!b)return;
+ e.stopPropagation();
+ var src=b.dataset.usdel2;
+ SHARED_STATE.deletedAlbum=SHARED_STATE.deletedAlbum||[];
+ if(SHARED_STATE.deletedAlbum.indexOf(src)<0)SHARED_STATE.deletedAlbum.push(src);
+ SHARED_STATE.usPhotos=(SHARED_STATE.usPhotos||[]).filter(function(p){return p.src!==src});
+ await saveSharedState();renderUs();toast("照片已移除，其他设备也会同步删除");
+});
 
 /* ===== 同站共享数据 + QQ 式动态说说（无需登录 / 云服务） ===== */
 var API_READY=location.protocol!=="file:",apiWarned=false,lastSyncSig="",syncing=false;
-var SHARED_STATE={togetherDate:US_CONFIG.togetherDate,cover:"",panelCovers:{},usPhotos:[],storyPhotos:{},posts:[],extraPhotos:[],sharedSongs:{},audioByKey:{}};
+var SHARED_STATE={togetherDate:US_CONFIG.togetherDate,cover:"",panelCovers:{},usPhotos:[],storyPhotos:{},posts:[],extraPhotos:[],sharedSongs:{},audioByKey:{},deletedAlbum:[]};
 var US_BUILTIN_ALBUM=US_CONFIG.album.slice();
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function fmtTime(ts){var d=new Date(ts);return d.toLocaleString("zh-CN",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false})}
@@ -724,13 +732,15 @@ function normalizeState(s){
     togetherDate:s.togetherDate||US_CONFIG.togetherDate,cover:normAsset(s.cover),
     panelCovers:pcs,usPhotos:usp,storyPhotos:sp,posts:posts,extraPhotos:normArr(s.extraPhotos),
     sharedSongs:s.sharedSongs&&typeof s.sharedSongs==="object"?s.sharedSongs:{},
-    audioByKey:s.audioByKey&&typeof s.audioByKey==="object"?s.audioByKey:{}
+    audioByKey:s.audioByKey&&typeof s.audioByKey==="object"?s.audioByKey:{},
+    deletedAlbum:Array.isArray(s.deletedAlbum)?s.deletedAlbum:[]
   };
 }
 function applySharedState(){
   US_CONFIG.togetherDate=SHARED_STATE.togetherDate||US_CONFIG.togetherDate;
   US_CONFIG.cover=SHARED_STATE.cover||BEARS[5];
-  US_CONFIG.album=US_BUILTIN_ALBUM.concat(SHARED_STATE.usPhotos||[]);
+  var gone=SHARED_STATE.deletedAlbum||[];
+  US_CONFIG.album=US_BUILTIN_ALBUM.concat(SHARED_STATE.usPhotos||[]).filter(function(p){return p&&gone.indexOf(p.src)<0});
   if(Array.isArray(SHARED_STATE.extraPhotos)){EXTRA_PHOTOS.length=0;SHARED_STATE.extraPhotos.forEach(function(p){EXTRA_PHOTOS.push(p)});if(VIEW==="photos")renderPhotos()}
   var map={};
   jget("maomao-songs",[]).forEach(function(x){if(x&&x.t)map[x.t+"|"+(x.a||"")]=x});
@@ -759,9 +769,10 @@ function openPanelBgDialog(k){
 }
 document.addEventListener("click",function(e){var b=e.target.closest("[data-panelbg]");if(b){openPanelBgDialog(b.dataset.panelbg);return}});
 $("#panelBgInput").onchange=async function(){var f=this.files[0];if(!f||!panelBgKey)return;var src=await compress(f);SHARED_STATE.panelCovers[panelBgKey]=await uploadImage(src);await saveSharedState();toast("封面已上传并保存");this.value=""};
+function stateUrl(){var u=apiUrl("/api/state");return u+(u.indexOf("?")>=0?"&":"?")+"_t="+Date.now()}
 async function loadSharedState(){
   var got=false;
-  if(API_READY){try{var r=await fetch(apiUrl("/api/state"),{cache:"no-store"});if(r.ok){var raw=await r.json();SHARED_STATE=normalizeState(raw);lastSyncSig=JSON.stringify(raw);got=true}}catch(e){}}
+  if(API_READY){try{var r=await fetch(stateUrl(),{cache:"no-store"});if(r.ok){var raw=await r.json();SHARED_STATE=normalizeState(raw);lastSyncSig=JSON.stringify(raw);got=true}}catch(e){}}
   if(!got){try{var raw=localStorage.getItem("maomao-shared-state");if(raw){var parsed=JSON.parse(raw);SHARED_STATE=normalizeState(parsed);lastSyncSig=JSON.stringify(parsed)}}catch(e){}}
   applySharedState();applyPanelCovers();
 }
@@ -794,7 +805,7 @@ async function pollSharedState(){
   var ctl=window.AbortController?new AbortController():null;
   var to=ctl?setTimeout(function(){ctl.abort()},6000):0;
   try{
-    var r=await fetch(apiUrl("/api/state"),{cache:"no-store",signal:ctl?ctl.signal:undefined});
+    var r=await fetch(stateUrl(),{cache:"no-store",signal:ctl?ctl.signal:undefined});
     if(r.ok){
       var raw=await r.json(),sig=JSON.stringify(raw);
       if(sig!==lastSyncSig){
@@ -809,8 +820,8 @@ async function pollSharedState(){
   if(to)clearTimeout(to);
   syncing=false;
 }
-document.addEventListener("visibilitychange",function(){if(!document.hidden)syncFail=0});
-setInterval(pollSharedState,10000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden){syncFail=0;pollSharedState()}});
+setInterval(pollSharedState,5000);
 var qqDraftImages=[],qqDraftText="",qqEditing=null;
 /* 动态说说详情页背景：穆祉丞照片，可点击换背景按钮自由切换 */
 var DIARY_BG_IDX=Math.max(0,Math.min(FACES.length-1,parseInt(localStorage.getItem("maomao-diary-bg-idx")||"0",10)||0));

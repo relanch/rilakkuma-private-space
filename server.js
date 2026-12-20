@@ -63,7 +63,7 @@ function ensureData() {
 function defaultState() {
   return {
     togetherDate: '2026-12-18', cover: '', panelCovers: {}, usPhotos: [], storyPhotos: {},
-    posts: [], extraPhotos: [], sharedSongs: {}, audioByKey: {}
+    posts: [], extraPhotos: [], sharedSongs: {}, audioByKey: {}, deletedAlbum: []
   };
 }
 
